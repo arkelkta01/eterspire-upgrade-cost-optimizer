@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en" class=""><head><script>window.livecodes = window.livecodes || {};</script><title>Eterspire - Upgrade Cost Optimizer</title><meta name="title" content="Eterspire - Upgrade Cost Optimizer"><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0"><link rel="stylesheet" href="./style.css"><script src="https://cdn.jsdelivr.net/npm/es-module-shims@1.10.0/dist/es-module-shims.js" async=""></script><script type="importmap">{
+  "imports": {}
+}</script></head><body>
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Eterspire Upgrade Cost Calculator</title>
+    <link rel="stylesheet" href="style.css">
+
+
+
+<div class="container">
+    <h1>Eterspire Upgrade Cost Optimizer</h1>
+    
+    <div class="grid">
+        <!-- Configuration Side -->
+        <div class="card">
+            <h2>Market Prices (Gold)</h2>
+            <div class="form-group">
+                <label for="sfPrice">Soul Fragment (SF)</label>
+                <input type="number" id="sfPrice" value="30000" min="0">
+            </div>
+            <div class="form-group">
+                <label for="hfPrice">Heart Fragment (HF)</label>
+                <input type="number" id="hfPrice" value="250000" min="0">
+            </div>
+            <div class="form-group">
+                <label for="bfPrice">Blessed Fragment (BF)</label>
+                <input type="number" id="bfPrice" value="300000" min="0">
+            </div>
+
+            <h2>Upgrade Item</h2>
+            <div id="tierSelections">
+                <!-- Level selections generated via JS -->
+            </div>
+
+            <button onclick="calculateStrategy()">Run Optimizer</button>
+        </div>
+
+        <!-- Output Side -->
+        <div class="card">
+            <h2>Cost Evaluation</h2>
+            
+            <div class="result-box">
+                <div>Your Selected Upgrade Cost:</div>
+                <div id="playerCostOutput" class="cost-text custom-cost">0 Gold</div>
+                <div id="playerBreakdown" class="breakdown">Run calculator to generate data...</div>
+            </div>
+
+            <div class="cheapest-box">
+                <div><strong>Best Upgrade Strategy:</strong></div>
+                <div id="optimalCostOutput" class="cost-text optimal-cost">0 Gold</div>
+                <div id="optimalPathOutput" style="font-weight: bold; margin-top: 5px; color: var(--accent-color);">--</div>
+                <div id="optimalBreakdown" class="breakdown">Run calculator to generate data...</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // System upgrade chances configured from database values
+    const probs = {
+        6: { SF: 0.90, HF: 1.00, BF: 0.95 },
+        7: { SF: 0.80, HF: 0.95, BF: 0.85 },
+        8: { SF: 0.60, HF: 0.95, BF: 0.80 },
+        9: { SF: 0.50, HF: 0.95, BF: 0.80 },
+        10: { SF: 0.50, HF: 0.95, BF: 0.80 }
+    };
+
+    // Render Level Form Dropdowns dynamically
+    const container = document.getElementById('tierSelections');
+    for (let lvl = 6; lvl <= 10; lvl++) {
+        container.innerHTML += `
+            <div class="level-row">
+                <label>Level +${lvl} Fragment:</label>
+                <select id="lvl${lvl}">
+                    <option value="SF">Soul Fragment (SF)</option>
+                    <option value="HF">Heart Fragment (HF)</option>
+                    <option value="BF" ${lvl >= 9 ? 'selected' : ''}>Blessed Fragment (BF)</option>
+                </select>
+            </div>
+        `;
+    }
+
+    function calculateStrategy() {
+        const prices = {
+            SF: parseFloat(document.getElementById('sfPrice').value) || 0,
+            HF: parseFloat(document.getElementById('hfPrice').value) || 0,
+            BF: parseFloat(document.getElementById('bfPrice').value) || 0
+        };
+
+        // --- Calculate Player Custom Choice Line ---
+        let playerCost = 0;
+        let playerLogs = [];
+        for (let lvl = 6; lvl <= 10; lvl++) {
+            let choice = document.getElementById(`lvl${lvl}`).value;
+            let p = probs[lvl][choice];
+            let fragCost = prices[choice];
+
+            if (choice === "BF") {
+                playerCost = playerCost + (fragCost / p);
+            } else {
+                playerCost = (playerCost + fragCost) / p;
+            }
+            playerLogs.push(`Level +${lvl} (${choice}): ${Math.round(playerCost).toLocaleString()} Gold`);
+        }
+
+        document.getElementById('playerCostOutput').innerText = `${Math.round(playerCost).toLocaleString()} Gold`;
+        document.getElementById('playerBreakdown').innerHTML = playerLogs.join('<br>');
+
+        // --- Brute Force All 243 Strategic Branches ---
+        let bestCost = Infinity;
+        let bestStrat = [];
+        let optimalLogs = [];
+
+        const options = ['SF', 'HF', 'BF'];
+
+        function runPermutations(currentStrat) {
+            if (currentStrat.length === 5) {
+                let currentCost = 0;
+                let tempLogs = [];
+                for (let i = 0; i < 5; i++) {
+                    let lvl = 6 + i;
+                    let choice = currentStrat[i];
+                    let p = probs[lvl][choice];
+                    let fragCost = prices[choice];
+
+                    if (choice === "BF") {
+                        currentCost = currentCost + (fragCost / p);
+                    } else {
+                        currentCost = (currentCost + fragCost) / p;
+                    }
+                    tempLogs.push(`Level +${lvl} (${choice}): ${Math.round(currentCost).toLocaleString()} Gold`);
+                }
+
+                if (currentCost < bestCost) {
+                    bestCost = currentCost;
+                    bestStrat = [...currentStrat];
+                    optimalLogs = tempLogs;
+                }
+                return;
+            }
+
+            for (let opt of options) {
+                currentStrat.push(opt);
+                runPermutations(currentStrat);
+                currentStrat.pop();
+            }
+        }
+
+        runPermutations([]);
+
+        // Render Best Results
+        document.getElementById('optimalCostOutput').innerText = `${Math.round(bestCost).toLocaleString()} Gold`;
+        document.getElementById('optimalPathOutput').innerText = bestStrat.map((choice, i) => `+${6+i}: ${choice}`).join(' ➔ ');
+        document.getElementById('optimalBreakdown').innerHTML = optimalLogs.join('<br>');
+    }
+
+    // Run initial on-load state calculation
+    calculateStrategy();
+</script>
+
+
+<script src="./script.js"></script></body></html>
